@@ -6,7 +6,7 @@
 
 **Safety-First, Allowlisted Windows DSP Control Hub & Backup Vault for KTMicro KT02H20 Dongles**
 
-*Zero kernel drivers · Zero firmware flashing · Zero `pip` packages · Firefox-compatible local `127.0.0.1` Web UI · Full EN / 中文*
+*Zero kernel drivers · Zero firmware flashing · Zero `pip` packages · Any modern browser (`127.0.0.1` Web UI) · Full EN / 中文*
 
 <p>
   <img src="https://img.shields.io/badge/OS-Windows%2010%20%2F%2011-0078D6?style=for-the-badge&logo=windows" alt="Windows 10/11" />
@@ -84,7 +84,7 @@ Instead of relying on WebHID or risky firmware cross-flashing, all USB communica
      ```powershell
      python server.py --open
      ```
-   - If your default browser is not Firefox, paste the printed `http://127.0.0.1:8765/` URL into Firefox.
+   - It works in **any modern browser** (Chrome, Edge, Firefox, etc.—no WebHID required). If a tab does not open automatically, paste the printed `http://127.0.0.1:8765/` URL into your preferred browser.
 3. **First-Time Backup Wizard (Recommended)**:
    - Because this repository does **not** include any personal backups (`backups/*.json` is git-ignored), new users automatically see a **First-Time Setup** modal on launch.
    - Click **Save Factory Backup** to capture **2 independent, read-only, SHA-256 verified** snapshots of *your own* dongle into `backups/`.
@@ -198,7 +198,7 @@ This tool modifies only allowlisted DSP registers and never flashes firmware or 
      ```powershell
      python server.py --open
      ```
-   - 若默认浏览器不是 Firefox，将终端打印的 `http://127.0.0.1:8765/` 复制进 Firefox 打开即可。
+   - **兼容任意现代浏览器**（Chrome / Edge / Firefox 等均可直接使用，无需 WebHID）。如果浏览器未自动弹出，将终端打印的 `http://127.0.0.1:8765/` 复制到你常用的浏览器打开即可。
 3. **新用户首次出厂备份向导（强烈推荐）**：
    - 开源仓库**不包含**作者本机的固件/寄存器备份（`.gitignore` 已忽略 `backups/*.json`）。新用户首次打开界面时会自动弹出向导，点击 **「立即保存出厂备份」** 即可在本机生成 **2 份独立只读镜像副本**。
 4. **命令行工具（`ktctl.py`）**：
