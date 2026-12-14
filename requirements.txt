@@ -1,0 +1,11 @@
+# KT02H20 Safe DSP Console — Python Requirements
+# ------------------------------------------------
+# No third-party PyPI packages are required!
+# This project uses only the Python 3.8+ standard library
+# (ctypes, http.server, json, hashlib, pathlib, threading, etc.)
+# and native Windows APIs (SetupAPI, hid.dll, kernel32.dll).
+#
+# System requirements:
+#   - Windows 10 / 11
+#   - Python >= 3.8 (standard installation, no pip install needed)
+#   - Any modern browser (Firefox / Chrome / Edge)

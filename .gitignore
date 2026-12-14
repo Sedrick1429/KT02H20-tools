@@ -1,0 +1,27 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments / local env secrets
+.venv/
+venv/
+.env
+.env.*
+*.key
+*.pem
+
+# Local test archives and third-party downloads
+TEST/
+*.zip
+
+# Device firmware/register backups stay LOCAL ONLY (never uploaded to GitHub)
+# New users will be prompted on first launch to back up their own device locally.
+backups/*.json
+!backups/.gitkeep
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

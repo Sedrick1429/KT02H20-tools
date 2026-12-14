@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KT02H20 安全 DSP 控制台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" id="connDot"></div>
+        <div>
+          <h1 data-i18n="appTitle">KT02H20 安全 DSP 控制台</h1>
+          <div class="subtitle" id="subInfo" data-i18n="subLoading">正在读取设备状态…（本地 HTTP 桥接 · 兼容 Firefox / Chrome / Edge）</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost lang-btn" id="btnLang" type="button" title="Switch language / 切换语言">EN</button>
+        <button class="btn ghost" id="btnRefresh" type="button" data-i18n="btnRefresh">刷新读取</button>
+        <button class="btn warn" id="btnQuickRestore" type="button" data-i18n="btnQuickRestore">一键还原出厂 (RAM)</button>
+        <button class="btn primary" id="btnCommit" type="button" data-i18n="btnCommit">固化到 Flash (0x53)</button>
+      </div>
+    </header>
+
+    <div class="notice warn-banner" id="noFactoryBanner" style="display:none">
+      <span data-i18n="noFactoryBannerText">检测到当前本地尚无出厂备份！强烈建议在调音前先保存当前设备的完整 256 寄存器出厂快照。</span>
+      <button class="btn primary small-btn" id="btnBannerBackup" type="button" data-i18n="btnSaveNow">立即保存出厂备份</button>
+    </div>
+
+    <section class="health-strip" id="healthStrip">
+      <div class="pill" id="pillMode">—</div>
+      <div class="pill" id="pillFw">—</div>
+      <div class="pill" id="pillMagic">—</div>
+      <div class="pill" id="pill66">—</div>
+      <div class="pill muted" data-i18n="pillLock">安全锁：禁用 0x54 / 0x43 / 0x40..0x5B / 0x11</div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="dac" type="button" data-i18n="tabDac">耳机 DAC（EQ &amp; 增益）</button>
+      <button class="tab" data-tab="adc" type="button" data-i18n="tabAdc">麦克风 ADC（EQ &amp; 噪声门）</button>
+      <button class="tab" data-tab="backups" type="button" data-i18n="tabBackups">备份与还原（安全中心）</button>
+      <button class="tab" data-tab="regs" type="button" data-i18n="tabRegs">寄存器透视（只读）</button>
+    </nav>
+
+    <main>
+      <!-- TAB: DAC -->
+      <section class="panel active" id="tab-dac">
+        <div class="grid-2">
+          <div class="card span-2">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="dacEqTitle">耳机 5 段硬件 PEQ 频响曲线</h2>
+                <p class="hint" data-i18n="dacEqHint">实时计算 RBJ Biquad 合成曲线。点击“应用到 RAM”后即时试听，拔插可复原；确认满意后再点顶部“固化到 Flash”。</p>
+              </div>
+              <div class="inline-controls">
+                <label class="switch-inline">
+                  <input type="checkbox" id="dacEqEn">
+                  <span data-i18n="lblEnableDacEq">启用 DAC EQ</span>
+                </label>
+                <label class="switch-inline" id="lblComp2xWrap">
+                  <input type="checkbox" id="chkComp2x">
+                  <span data-i18n="lblComp2x">2x 频点折半补偿 (v1.0.1)</span>
+                </label>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="dacCanvas" width="960" height="250"></canvas>
+            </div>
+            <div class="preset-section">
+              <div class="preset-section-head">
+                <span class="label" data-i18n="presetSectionTitle">调音哲学与目标曲线（参考 OpenPEQ · 安全适配：默认不改 0x66，改用软限幅器防破音）</span>
+                <span class="label" id="presetActiveHint"></span>
+              </div>
+              <div id="dacPresetGrid" class="preset-grid"></div>
+            </div>
+          </div>
+
+          <div class="card span-2">
+            <div class="card-head">
+              <h3 data-i18n="dacTableTitle">DAC 5 段参数均衡器（0x26..0x2F）</h3>
+              <button class="btn primary" id="btnApplyDacEq" type="button" data-i18n="btnApplyDacEq">应用耳机 EQ 到 RAM</button>
+            </div>
+            <div class="eq-table" id="dacEqTable"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 data-i18n="dacGainTitle">音量与模拟增益（护耳关键）</h3>
+              <button class="btn primary" id="btnApplyDacGain" type="button" data-i18n="btnApplyDacGain">应用增益到 RAM</button>
+            </div>
+            <div class="field">
+              <label for="selPgaDac" data-i18n="lblPgaDac">耳机模拟 PGA 0x3B（当前出厂为 0.0 dB，比 JM12 高 6 dB）</label>
+              <select id="selPgaDac"></select>
+              <div class="quick-chips">
+                <button class="chip" data-pga-dac="5" type="button" data-i18n="chipM12">-12.0 dB（高敏塞）</button>
+                <button class="chip" data-pga-dac="9" type="button" data-i18n="chipM6">-6.0 dB（JM12 默认）</button>
+                <button class="chip" data-pga-dac="13" type="button" data-i18n="chip0">0.0 dB（本机出厂）</button>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="inpDigDac" data-i18n="lblDigDac">耳机数字增益 0x66 byte0（Preamp）</label>
+                <label class="switch-inline small">
+                  <input type="checkbox" id="chkLock66" checked>
+                  <span data-i18n="lblLock66">安全锁定（不写 0x66）</span>
+                </label>
+              </div>
+              <div class="slider-row">
+                <input type="range" id="rngDigDac" min="-24" max="6" step="0.5" value="0" disabled>
+                <input type="number" id="inpDigDac" min="-24" max="6" step="0.5" value="0" disabled>
+                <span>dB</span>
+              </div>
+              <p class="hint" id="hint66" data-i18n="hint66">已安全锁定：不改动 0x66。即使解锁，后端也会强制保留 byte1=0x02，避免触发音量失灵 Bug。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 data-i18n="limTitle">Limiter 限幅器（防削波爆音）</h3>
+              <button class="btn primary" id="btnApplyLim" type="button" data-i18n="btnApplyLim">应用限幅器到 RAM</button>
+            </div>
+            <div class="inline-controls mb-10">
+              <label class="switch-inline"><input type="checkbox" id="limEn"><span data-i18n="lblLimEn">启用限幅器</span></label>
+              <label class="switch-inline"><input type="checkbox" id="limSoft"><span data-i18n="lblLimSoft">软膝盖 (SOFT)</span></label>
+            </div>
+            <div class="field">
+              <label for="inpLimPoint" data-i18n="lblLimPoint">限幅阈值 (-36 .. -1 dB)</label>
+              <div class="slider-row">
+                <input type="range" id="rngLimPoint" min="-36" max="-1" step="1" value="-3">
+                <input type="number" id="inpLimPoint" min="-36" max="-1" step="1" value="-3">
+                <span>dB</span>
+              </div>
+            </div>
+            <div class="grid-2-tight">
+              <div class="field">
+                <label for="inpLimAt">Attack (ms)</label>
+                <input type="number" id="inpLimAt" min="1" max="5000" value="10">
+              </div>
+              <div class="field">
+                <label for="inpLimRt">Release (ms)</label>
+                <input type="number" id="inpLimRt" min="1" max="5000" value="300">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ADC -->
+      <section class="panel" id="tab-adc">
+        <div class="notice" id="adcMicNotice" style="display:none" data-i18n="adcMicNotice">
+          当前处于 0BDA:0023 无麦模式，麦克风硬件接口未枚举；仍可查看/预调 ADC 寄存器（插回带麦耳机后会切到 31B2:0111 启用麦克风）。
+        </div>
+        <div class="grid-2">
+          <div class="card span-2">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="adcEqTitle">麦克风 5 段硬件 PEQ 频响曲线（0x1A..0x23）</h2>
+                <p class="hint" data-i18n="adcEqHint">可做低切（HPF 80~100Hz）去喷麦与电流嗡声、轻提 3kHz 增强通话清晰度。</p>
+              </div>
+              <div class="inline-controls">
+                <label class="switch-inline"><input type="checkbox" id="adcEqEn"><span data-i18n="lblEnableAdcEq">启用 ADC EQ</span></label>
+                <button class="btn ghost" id="btnPresetMic" type="button" data-i18n="btnPresetMic">载入开黑清晰预设</button>
+                <button class="btn primary" id="btnApplyAdcEq" type="button" data-i18n="btnApplyAdcEq">应用麦克风 EQ 到 RAM</button>
+              </div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="adcCanvas" width="960" height="220"></canvas>
+            </div>
+            <div class="eq-table mt-12" id="adcEqTable"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 data-i18n="adcGainTitle">麦克风增益</h3>
+              <button class="btn primary" id="btnApplyAdcGain" type="button" data-i18n="btnApplyGeneric">应用到 RAM</button>
+            </div>
+            <div class="field">
+              <label for="selPgaAdc" data-i18n="lblPgaAdc">麦克风模拟 PGA 0x3A</label>
+              <select id="selPgaAdc"></select>
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="inpDigAdc" data-i18n="lblDigAdc">麦克风数字增益 0x65 byte0</label>
+                <label class="switch-inline small">
+                  <input type="checkbox" id="chkLock65" checked>
+                  <span data-i18n="lblLock65">安全锁定（不写 0x65）</span>
+                </label>
+              </div>
+              <div class="slider-row">
+                <input type="range" id="rngDigAdc" min="-24" max="6" step="0.5" value="0" disabled>
+                <input type="number" id="inpDigAdc" min="-24" max="6" step="0.5" value="0" disabled>
+                <span>dB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 data-i18n="ngTitle">NoiseGate 噪声门（0x71..0x73）</h3>
+              <button class="btn primary" id="btnApplyNg" type="button" data-i18n="btnApplyNg">应用噪声门到 RAM</button>
+            </div>
+            <div class="inline-controls mb-10">
+              <label class="switch-inline"><input type="checkbox" id="ngEn"><span data-i18n="lblNgEn">启用噪声门</span></label>
+            </div>
+            <div class="grid-3-tight">
+              <div class="field"><label for="inpNgGv" data-i18n="lblNgGv">压低音量 GateVol (dB)</label><input type="number" id="inpNgGv" min="-90" max="-1" value="-30"></div>
+              <div class="field"><label for="inpNgThH" data-i18n="lblNgThH">开门阈值 THhigh (dB)</label><input type="number" id="inpNgThH" min="-90" max="-1" value="-38"></div>
+              <div class="field"><label for="inpNgThL" data-i18n="lblNgThL">关门阈值 THlow (dB)</label><input type="number" id="inpNgThL" min="-90" max="-1" value="-45"></div>
+              <div class="field"><label for="inpNgAt">Attack (ms)</label><input type="number" id="inpNgAt" min="1" max="5000" value="10"></div>
+              <div class="field"><label for="inpNgRt">Release (ms)</label><input type="number" id="inpNgRt" min="1" max="5000" value="20"></div>
+              <div class="field"><label for="inpNgNt" data-i18n="lblNgNt">保持 noiseT (ms)</label><input type="number" id="inpNgNt" min="10" max="10000" value="500"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: BACKUPS -->
+      <section class="panel" id="tab-backups">
+        <div class="card mb-14">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="bkCreateTitle">创建当前完整快照备份（含全部 256 寄存器 + SHA-256）</h2>
+              <p class="hint" data-i18n="bkCreateHint">带 🔒 标记的出厂备份由后端锁定保护，禁止覆盖或删除；所有备份均只保存在本地 backups/ 目录，不会上传到 GitHub。</p>
+            </div>
+          </div>
+          <div class="backup-form">
+            <input type="text" id="inpBkLabel" data-i18n-ph="phBkLabel" placeholder="备份标签，例如：我的流行调音_v1">
+            <input type="text" id="inpBkNote" data-i18n-ph="phBkNote" placeholder="备注（可选，例如搭配的耳机型号）">
+            <button class="btn primary" id="btnCreateBk" type="button" data-i18n="btnCreateBk">立即备份</button>
+            <label class="btn ghost file-btn">
+              <span data-i18n="btnImportBk">导入 JSON 备份</span>
+              <input type="file" id="inpImportBk" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 data-i18n="bkListTitle">本地备份库（backups/）</h3>
+            <button class="btn ghost" id="btnReloadBk" type="button" data-i18n="btnReloadList">刷新列表</button>
+          </div>
+          <div id="backupList" class="backup-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: REGS -->
+      <section class="panel" id="tab-regs">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="regsTitle">全部响应寄存器透视（只读）</h2>
+              <p class="hint" data-i18n="regsHint">绿色 = 白名单可写 DSP 寄存器；灰色/青色 = 后端硬锁死保护，任何 API 均拒绝写入。</p>
+            </div>
+            <div class="inline-controls">
+              <select id="selRegFilter">
+                <option value="nonzero" data-i18n="optNonzero">仅非零寄存器</option>
+                <option value="writable" data-i18n="optWritable">仅白名单可写</option>
+                <option value="protected" data-i18n="optProtected">仅只读保护区</option>
+                <option value="all" data-i18n="optAll">全部 256 个</option>
+              </select>
+              <button class="btn ghost" id="btnReloadRegs" type="button" data-i18n="btnReloadRegs">重新读取</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="reg-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thAddr">地址</th>
+                  <th data-i18n="thVal">十六进制值</th>
+                  <th>ASCII</th>
+                  <th data-i18n="thPerm">权限</th>
+                  <th data-i18n="thDesc">说明</th>
+                </tr>
+              </thead>
+              <tbody id="regTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- First-run Onboarding Backup Modal -->
+  <div class="modal-backdrop" id="onboardBackdrop" hidden>
+    <div class="modal modal-wide">
+      <h3 data-i18n="onbTitle">首次使用：先备份你自己的出厂配置！</h3>
+      <p id="onbSummary" data-i18n="onbDesc">为了安全起见，开源仓库不包含他人的固件备份。建议你现在一键读取并锁定保存当前小尾巴的完整 256 寄存器出厂信息（仅保存在你本机 backups/ 目录，不会上传），以后随时可以还原。</p>
+      <div class="onb-info" id="onbInfo"></div>
+      <label class="switch-inline mb-10">
+        <input type="checkbox" id="chkOnbDual" checked>
+        <span data-i18n="onbDual">同时保存 2 份独立只读镜像副本（推荐，防误删）</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btnOnbSkip" type="button" data-i18n="onbSkip">暂不备份（稍后再说）</button>
+        <button class="btn primary" id="btnOnbSave" type="button" data-i18n="onbSave">立即保存出厂备份</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal">
+      <h3 id="modalTitle"></h3>
+      <p id="modalMsg"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modalCancel" type="button" data-i18n="btnCancel">取消</button>
+        <button class="btn danger" id="modalOk" type="button" data-i18n="btnConfirm">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toastHost"></div>
+  <script src="app.js"></script>
+</body>
+</html>
